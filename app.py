@@ -1,54 +1,58 @@
 import sqlite3
 from flask import Flask, request, jsonify
+app = Flask(__name__)
 
 #initialize database and create table if it doesn't exist
 def init_db():
     conn = sqlite3.connect('readings.db')
     cursor = conn.cursor()
     cursor.execute('''
-        CREATE TABLE IF NOT EXISTS readings (
+        CREATE TABLE IF NOT EXISTS bus_updates (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            temperature REAL NOT NULL
+            trip_id TEXT,
+            route_id TEXT,
+            stop_id TEXT,
+            delay INTEGER
         )
     ''')
     conn.commit()
     conn.close()
-app = Flask(__name__)
 
-#in memory list to store sensor settings - DELETED since adding database functionality
-# readings = []
-
-# POST endpoint that accepts a JSON body with a "temperature" field, validates it, 
-# and adds it to the sqlite3 reading table. 
-# Return 400 if temperature is missing. 
-@app.route("/readings", methods=["POST"])
-def add_reading():
+# POST endpoint that accepts a JSON body with a trip_id, route_id, stop_id, dela field, validates it, 
+# and adds it to the sqlite3 bus_updates table. 
+# Return 400 if any field is missing. 
+@app.route("/bus_updates", methods=["POST"])
+def add_bus_update():
     data = request.get_json(silent=True)
-    if not data or "temperature" not in data:
-        return jsonify({"error": "Missing temperature field"}), 400
-    temp = data["temperature"]
-    if not isinstance(temp, (int, float)):
-        return jsonify({"error": "Temperature must be a number"}), 400
+    if not data or "trip_id" not in data or "route_id" not in data or "stop_id" not in data or "delay" not in data:
+        return jsonify({"error": "Missing required fields"}), 400
+
+    trip_id = data["trip_id"]
+    route_id = data["route_id"]
+    stop_id = data["stop_id"]
+    delay = data["delay"]
 
     conn = sqlite3.connect('readings.db')
     cursor = conn.cursor()
-    cursor.execute("INSERT INTO readings (temperature) VALUES (?)", (temp,))
+    cursor.execute("INSERT INTO bus_updates (trip_id, route_id, stop_id, delay) VALUES (?, ?, ?, ?)",
+                   (trip_id, route_id, stop_id, delay))
     conn.commit()
     conn.close()
 
-    return jsonify({"message": "Reading added successfully"}), 201
+    return jsonify({"message": "Bus update added successfully"}), 201
 
-# GET endpoint that returns all readings from the sqlite3 reading table in JSON format. 
-@app.route("/readings", methods=["GET"])
-def get_readings():
+@app.route("/bus_updates", methods=["GET"])
+def get_bus_updates():
     conn = sqlite3.connect('readings.db')
     cursor = conn.cursor()
-    cursor.execute("SELECT * FROM readings")
+    cursor.execute("SELECT * FROM bus_updates")
     rows = cursor.fetchall()
     conn.close()
 
-    readings = [{"id": row[0], "temperature": row[1]} for row in rows]
-    return jsonify(readings), 200 #200 standard ok status
+    bus_updates = [{"id": row[0], "trip_id": row[1], "route_id": row[2], "stop_id": row[3], "delay": row[4]} for row in rows]
+    return jsonify(bus_updates), 200
+
+
 
 
 init_db()
